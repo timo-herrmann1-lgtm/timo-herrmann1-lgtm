@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Finanzplan</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"> <!-- WICHTIG FÜR HANDYS -->
+
+<style>
+/* ========= Grundlayout ========= */
+body {
+  font-family: Arial, sans-serif;
+  background: #f5f5f5;
+  margin: 0;
+  padding: 15px;
+}
+
+.container {
+  max-width: 900px;
+  margin: auto;
+  background: #fff;
+  padding: 20px;
+  border-radius: 12px;
+  box-shadow: 0 0 12px rgba(0,0,0,0.12);
+}
+
+/* ========= Überschriften ========= */
+h2 {
+  padding: 10px;
+  color: white;
+  border-radius: 6px;
+  font-size: 1.2rem;
+  margin-top: 25px;
+}
+
+.green { background: #28a745; }
+.red { background: #dc3545; }
+.yellow { background: #ffc107; color: black; }
+
+/* ========= Steuer-Elemente ========= */
+label {
+  font-weight: bold;
+  display: block;
+  margin: 10px 0 5px;
+}
+
+select, input[type=text], input[type=number] {
+  width: 100%;
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+  margin-bottom: 10px;
+  font-size: 1rem;
+}
+
+/* ========= Buttons ========= */
+button, .plusBtn, .minusBtn {
+  padding: 10px 14px;
+  font-size: 1rem;
+  cursor: pointer;
+  border: none;
+  border-radius: 8px;
+}
+
+.plusBtn { background: #28a745; color: white; width: 100%; margin-bottom: 10px; }
+.minusBtn { background: #dc3545; color: white; margin-left: 10px; }
+
+/* ========= Mobile Tabellen (Flex) ========= */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  background: #f7f7f7;
+  margin-bottom: 8px;
+  padding: 10px;
+  border-radius: 6px;
+  align-items: center;
+}
+
+.row input {
+  flex: 1 1 60%;
+  margin-right: 10px;
+}
+
+.row .valueBox {
+  flex: 1 1 30%;
+  display: flex;
+  align-items: center;
+}
+
+.row button {
+  flex: 0 0 auto;
+}
+
+/* Hintergrundfarben wie im Original */
+.greenRow { background: #d7ffd7; }
+.redRow { background: #ffd7d7; }
+
+/* ========= Ergebnisboxen ========= */
+.resultBox {
+  padding: 14px;
+  border-radius: 8px;
+  margin-top: 15px;
+  font-size: 1.1rem;
+}
+
+.greenBox { background: #d7ffd7; border-left: 6px solid #28a745; }
+.redBox { background: #ffd7d7; border-left: 6px solid #dc3545; }
+.yellowBox { background: #fff3cd; border-left: 6px solid #ffc107; }
+
+@media (min-width: 700px) {
+  .row input, .row .valueBox { flex: 1; }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+  <h2>Finanzplan – Benutzer: <span id="userLabel">Timo.Herrmann</span></h2>
+
+  <label>Monat auswählen:</label>
+  <select id="monatSelect"></select>
+
+  <!-- Einnahmen -->
+  <h2 class="green">Einnahmen</h2>
+  <div id="einnahmenTable"></div>
+  <button class="plusBtn" onclick="addRow('einnahmenTable','greenRow')">+ Einnahme hinzufügen</button>
+
+  <!-- Fixkosten -->
+  <h2 class="red">Fix Kosten pro Monat</h2>
+  <div id="fixkostenTable"></div>
+  <button class="plusBtn" onclick="addRow('fixkostenTable','redRow')">+ Fixkosten hinzufügen</button>
+
+  <!-- Weitere Einnahmen -->
+  <h2 class="green">Weitere Einnahmen</h2>
+  <div id="weitereEinnahmenTable"></div>
+  <button class="plusBtn" onclick="addRow('weitereEinnahmenTable','greenRow')">+ Weitere Einnahme hinzufügen</button>
+
+  <!-- Weitere Ausgaben -->
+  <h2 class="red">Weitere Ausgaben</h2>
+  <div id="ausgabenTable"></div>
+  <button class="plusBtn" onclick="addRow('ausgabenTable','redRow')">+ Ausgabe hinzufügen</button>
+
+  <!-- Ergebnisse -->
+  <div class="resultBox greenBox" id="sumEinnahmen">Gesamte Einnahmen: 0 €</div>
+  <div class="resultBox redBox" id="sumAusgaben">Gesamtausgaben: 0 €</div>
+  <div class="resultBox greenBox" id="verfuegbar">Verfügbares Geld: 0 €</div>
+  <div class="resultBox yellowBox" id="wochen">Wochenbudget: 0 €</div>
+
+  <button style="margin-top:20px; width:100%; background:#007bff; color:white;"
+          onclick="speichernUndBerechnen()">Speichern & Berechnen</button>
+</div>
+
+<script>
+/* =======================================
+   Datenstrukturen & LocalStorage
+======================================= */
+const usersKey = "finanzplan_users";
+let currentUser = "Timo.Herrmann";
+
+let users = JSON.parse(localStorage.getItem(usersKey)||"{}");
+if(!users[currentUser]){
+  users[currentUser] = { data: {} };
+  localStorage.setItem(usersKey, JSON.stringify(users));
+}
+
+/* =======================================
+   Zeilen hinzufügen (mobilfreundlich)
+======================================= */
+function addRow(containerId, rowClass, name="", wert=0){
+  const container = document.getElementById(containerId);
+
+  const div = document.createElement("div");
+  div.className = `row ${rowClass}`;
+  div.innerHTML = `
+    <input type="text" value="${name}" />
+    <div class="valueBox">
+      <input type="number" min="0" step="0.01" value="${wert}" /> €
+    </div>
+    <button class="minusBtn" onclick="this.parentElement.remove()">-</button>
+  `;
+
+  container.appendChild(div);
+}
+
+/* =======================================
+   Monate generieren
+======================================= */
+function initMonate(){
+  const select = document.getElementById('monatSelect');
+  select.innerHTML = "";
+
+  for(let jahr=2025; jahr<=2030; jahr++){
+    let start = jahr === 2025 ? 10 : 0;
+    for(let m=start; m<12; m++){
+      const key = `${jahr}_${String(m+1).padStart(2,'0')}`;
+      const name = new Date(jahr,m,1).toLocaleDateString('de-DE',{month:'long',year:'numeric'});
+      const opt = document.createElement("option");
+      opt.value = key;
+      opt.textContent = name;
+      select.appendChild(opt);
+    }
+  }
+
+  select.value = "2025_11";
+  select.addEventListener("change",()=>ladeMonatsDaten(select.value));
+}
+
+/* =======================================
+   LocalStorage Laden
+======================================= */
+function ladeBenutzerDaten(){
+  return JSON.parse(localStorage.getItem(usersKey))[currentUser].data || {};
+}
+
+function speichereBenutzerDaten(data){
+  let u = JSON.parse(localStorage.getItem(usersKey)||"{}");
+  u[currentUser].data = data;
+  localStorage.setItem(usersKey, JSON.stringify(u));
+}
+
+/* =======================================
+   Standardwerte beim ersten Öffnen
+======================================= */
+function initStandardDaten(){
+  let d = ladeBenutzerDaten();
+  if(!d.monate) d.monate = {};
+
+  const key = document.getElementById("monatSelect").value;
+
+  if(!d.monate[key]){
+    d.monate[key] = {
+      einnahmen: [
+        {name:"Gehalt DRK", wert:450},
+        {name:"Unterhalt", wert:390}
+      ],
+      fixkosten: [
+        {name:"Tank Auto", wert:100},
+        {name:"Handy", wert:66.64},
+        {name:"Mama", wert:200},
+        {name:"FitX", wert:29},
+        {name:"iCloud", wert:9.99},
+        {name:"Sparen", wert:100},
+        {name:"Investieren", wert:20}
+      ],
+      weitereEinnahmen: [],
+      ausgaben: []
+    };
+    speichereBenutzerDaten(d);
+  }
+}
+
+/* =======================================
+   Monatsdaten laden
+======================================= */
+function ladeMonatsDaten(monatKey){
+  initStandardDaten();
+  const d = ladeBenutzerDaten().monate[monatKey];
+
+  const bereiche = [
+    {id:"einnahmenTable", data:d.einnahmen, row:"greenRow"},
+    {id:"fixkostenTable", data:d.fixkosten, row:"redRow"},
+    {id:"weitereEinnahmenTable", data:d.weitereEinnahmen, row:"greenRow"},
+    {id:"ausgabenTable", data:d.ausgaben, row:"redRow"}
+  ];
+
+  bereiche.forEach(b=>{
+    const cont = document.getElementById(b.id);
+    cont.innerHTML = "";
+    b.data.forEach(e=>addRow(b.id, b.row, e.name, e.wert));
+  });
+
+  aktualisiereAnzeigen();
+}
+
+/* =======================================
+   Speichern der Monatsdaten
+======================================= */
+function speichereMonatsDaten(){
+  const key = document.getElementById('monatSelect').value;
+  let d = ladeBenutzerDaten();
+  if(!d.monate) d.monate = {};
+  d.monate[key] = {einnahmen:[], fixkosten:[], weitereEinnahmen:[], ausgaben:[]};
+
+  const bereiche = [
+    {id:"einnahmenTable", key:"einnahmen"},
+    {id:"fixkostenTable", key:"fixkosten"},
+    {id:"weitereEinnahmenTable", key:"weitereEinnahmen"},
+    {id:"ausgabenTable", key:"ausgaben"}
+  ];
+
+  bereiche.forEach(b=>{
+    document.querySelectorAll(`#${b.id} .row`).forEach(r=>{
+      const name = r.querySelector("input[type=text]").value.trim();
+      const wert = Number(r.querySelector("input[type=number]").value);
+      if(name) d.monate[key][b.key].push({name, wert});
+    });
+  });
+
+  speichereBenutzerDaten(d);
+}
+
+/* =======================================
+   Anzeige aktualisieren
+======================================= */
+function aktualisiereAnzeigen(){
+  const key = document.getElementById('monatSelect').value;
+  const d = ladeBenutzerDaten().monate[key];
+
+  let sumE = 0;
+  let sumA = 0;
+
+  [...d.einnahmen, ...d.weitereEinnahmen].forEach(e=>sumE+=Number(e.wert));
+  [...d.fixkosten, ...d.ausgaben].forEach(a=>sumA+=Number(a.wert));
+
+  document.getElementById('sumEinnahmen').innerText = `Gesamte Einnahmen: ${sumE.toFixed(2)} €`;
+  document.getElementById('sumAusgaben').innerText = `Gesamtausgaben: ${sumA.toFixed(2)} €`;
+
+  const verf = sumE - sumA;
+  document.getElementById('verfuegbar').innerText = `Verfügbares Geld: ${verf.toFixed(2)} €`;
+  document.getElementById('wochen').innerText = `Wochenbudget: ${(verf/4).toFixed(2)} €`;
+}
+
+function speichernUndBerechnen(){
+  speichereMonatsDaten();
+  aktualisiereAnzeigen();
+}
+
+initMonate();
+ladeMonatsDaten(document.getElementById('monatSelect').value);
+</script>
+
+</body>
+</html>
